@@ -23,6 +23,7 @@ class Orchestrator:
         
         # Регистрируем обработчики событий
         await self.event_bus.subscribe('test_command', self.handle_test_command)
+        await self.event_bus.subscribe('test_response', self.handle_test_response)  # <-- ДОБАВЛЕНО
         await self.event_bus.subscribe('shutdown', self.handle_shutdown)
         
         # Запускаем фоновые задачи
@@ -48,8 +49,13 @@ class Orchestrator:
         text = data.get('text', '')
         await self.logger.log('INFO', 'Orchestrator', 'TEST_COMMAND', f'Получена команда: {text}', correlation_id=event.get('correlation_id'))
         print(f"[TEST] Выполняется команда: {text}")
-        # Здесь позже будет вызов других модулей
         await self.event_bus.publish(Priority.P1_HIGH, 'test_response', {'response': f'Выполнено: {text}'})
+    
+    async def handle_test_response(self, event):
+        """Обработчик ответа на тестовую команду."""
+        data = event['data']
+        response_text = data.get('response', 'Нет ответа')
+        print(f"[SYSTEM] Получен ответ: {response_text}")
     
     async def handle_shutdown(self, event):
         """Обработка сигнала завершения."""
@@ -58,8 +64,8 @@ class Orchestrator:
         await self.event_bus.shutdown()
         await self.logger.shutdown()
         print("[SYSTEM] Завершение работы.")
-        asyncio.get_event_loop().stop()
+        # Больше НЕ вызываем stop() здесь — пусть main.py сам завершит цикл
     
     async def send_test_event(self, text="test"):
         """Публичный метод для отправки тестового события из консоли."""
-        await self.event_bus.publish(Priority.P1_HIGH, 'test_command', {'text': text}, correlation_id='test_corr') 
+        await self.event_bus.publish(Priority.P1_HIGH, 'test_command', {'text': text}, correlation_id='test_corr')

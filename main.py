@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from src.core.orchestrator import Orchestrator
+from src.core.event_bus import Priority  # <-- ИМПОРТ ДОБАВЛЕН
 
 async def console_input(orchestrator):
     """Читает команды из консоли и отправляет в оркестратор."""
@@ -19,20 +20,21 @@ async def console_input(orchestrator):
             user_input = user_input.strip()
             if user_input.lower() in ['exit', 'quit', 'shutdown']:
                 await orchestrator.event_bus.publish(Priority.P0_CRITICAL, 'shutdown', {})
-                break
-            # Отправляем любую другую команду как тестовую
-            await orchestrator.send_test_event(user_input)
+                break  # выходим из цикла и даём завершиться main()
+            else:
+                await orchestrator.send_test_event(user_input)
         except Exception as e:
             print(f"[ERROR] Ошибка ввода: {e}")
 
 async def main():
     orchestrator = Orchestrator()
     await orchestrator.start()
-    # Запускаем консольный ввод
     await console_input(orchestrator)
+    # После выхода из console_input даём системе время на завершение
+    await asyncio.sleep(0.5)
 
 if __name__ == "__main__":
     try:
         asyncio.run(main())
     except KeyboardInterrupt:
-        print("\n[SYSTEM] Принудительная остановка.") 
+        print("\n[SYSTEM] Принудительная остановка.")
